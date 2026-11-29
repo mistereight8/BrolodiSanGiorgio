@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rilievo alberi – Brolo di San Giorgio</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Mono:wght@500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--paper:light-dark(#F1F4EC,#0F1411);--card:light-dark(#FBFCF8,#161D18);--ink:light-dark(#17211A,#E3E9DF);
+--muted:light-dark(#5B685D,#9AA79C);--rule:light-dark(#D3DACD,#2B352E);--accent:light-dark(#7A2C4A,#C0577F);
+--accent-soft:light-dark(#F3E3EA,#3A2230);--forest:#0F1D15;--forest-ink:#F1EDE2;--forest-muted:#A9B8A6;--leaf:#4A6638;
+--display:"Cormorant Garamond",Georgia,serif;--body:"Source Sans 3",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--forest);color:var(--ink);font:16px/1.45 var(--body);overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea{font:16px var(--body);color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 6px) max(2vw,12px) 6px;background:var(--forest);color:var(--forest-ink);flex:none}
+header h1{font:700 21px/1.05 var(--display);margin:0}
+header .sub{font-size:12px;color:var(--forest-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .prog{margin-left:auto;text-align:right;font-size:12px;color:var(--forest-muted);white-space:nowrap}
+header .prog b{display:block;font:600 18px/1 var(--display);color:var(--forest-ink)}
+.hbtn{min-height:44px;min-width:44px;padding:0 12px;border-radius:22px;border:1px solid #ffffff33;background:#ffffff12;color:var(--forest-ink);font-weight:600;white-space:nowrap}
+main{position:relative;flex:1}
+#map{position:absolute;inset:0;background:#1d2a20;--s:14px}
+.leaflet-container{font-family:var(--body)}
+body.adding #map{cursor:crosshair}
+#banner{position:absolute;left:12px;right:12px;top:10px;z-index:900;background:#8A5A12;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;display:none}
+#hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:800;display:none;align-items:center;gap:12px;background:var(--accent);color:#fff;padding:6px 6px 6px 16px;border-radius:26px;box-shadow:0 6px 20px #0006;max-width:calc(100% - 24px)}
+#hint span{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hint button{min-height:40px;padding:0 16px;border-radius:20px;border:0;background:#fff;color:var(--accent);font-weight:600;flex:none}
+body.adding #hint{display:flex}
+#dock{position:absolute;left:0;right:0;bottom:0;z-index:800;display:flex;gap:10px;justify-content:center;align-items:center;padding:12px 12px calc(env(safe-area-inset-bottom) + 14px);pointer-events:none}
+#dock button{pointer-events:auto;box-shadow:0 8px 24px #0007;border:0;font-weight:600}
+#here{min-height:60px;padding:0 26px;border-radius:30px;background:var(--accent);color:#fff;font-size:18px}
+#here small{display:block;font-size:12px;font-weight:400;opacity:.9}
+#hand,#me{min-height:48px;min-width:48px;padding:0 16px;border-radius:24px;background:var(--card);color:var(--ink)}
+body.adding #dock,body.sheet #dock{display:none}
+.tpin{position:absolute;left:calc(var(--s)/-2);top:calc(var(--s)/-2);width:var(--s);height:var(--s)}
+.tpin::after{content:"";position:absolute;left:50%;top:50%;width:max(var(--s),18px);height:max(var(--s),18px);transform:translate(-50%,-50%);border-radius:50%}
+.tpin i{position:absolute;inset:0;border-radius:50%;background:var(--c);border:max(1.5px,calc(var(--s)*.14)) solid #fff;box-shadow:0 1px 3px #000a}
+.tpin.sel i{border-color:#FFE066;box-shadow:0 0 0 4px #FFE06699,0 1px 4px #000a}
+.tpin.tmp{--s:24px}.tpin.tmp i{background:#fff;border-color:var(--accent);border-width:4px;animation:pulse 1s infinite alternate}
+.tpin.custom i{border-style:dashed}
+.tpin b{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);font:500 11px/1 var(--mono);color:#fff;background:#0f1d15cc;padding:3px 5px;border-radius:4px;white-space:nowrap;display:none;pointer-events:none}
+.lbl .tpin b{display:block}
+.medot{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e855,0 1px 4px #0008}
+@keyframes pulse{to{transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){.tpin.tmp i{animation:none}}
+#sheet{position:absolute;z-index:1000;background:var(--paper);color:var(--ink);display:none;flex-direction:column;box-shadow:0 -8px 30px #0006;left:0;right:0;bottom:0;max-height:62%;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+#sheet.open{display:flex}
+@media (min-width:1000px){#sheet{left:auto;top:0;width:400px;max-height:none;border-radius:0}}
+.sh-h{display:flex;align-items:center;gap:8px;padding:14px 16px 8px}
+.sh-h h2{font:700 24px/1.05 var(--display);margin:0;flex:1}
+.x{width:44px;height:44px;border-radius:22px;border:1px solid var(--rule);background:var(--card);font-size:20px;flex:none}
+.sh-b{overflow-y:auto;padding:0 16px 16px;-webkit-overflow-scrolling:touch}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.chip{flex:none;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--rule);background:var(--card);font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 4px;border:0;border-bottom:1px solid var(--rule);background:none;min-height:52px}
+.row:active{background:var(--accent-soft)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none;border:2px solid #fff;box-shadow:0 0 0 1px var(--rule)}
+.row .t{flex:1;line-height:1.25}
+.row .t small{display:block;color:var(--muted);font-size:13px;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc{font:500 12px var(--mono);color:var(--muted);white-space:nowrap}
+.cnt{font:500 12px var(--mono);padding:3px 7px;border-radius:10px;background:var(--rule);white-space:nowrap}
+.cnt.full{background:var(--leaf);color:#fff}
+.row.done{opacity:.55}
+.grp{font:600 13px var(--body);color:var(--muted);padding:14px 4px 4px;display:flex;gap:8px;align-items:center}
+.next{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 12px;border:1.5px solid var(--accent);border-radius:12px;background:var(--accent-soft);margin:4px 0 8px;min-height:52px}
+.next em{font-style:normal;font-size:12px;color:var(--accent);font-weight:600;display:block}
+.tabs{display:flex;gap:6px;margin:4px 0 8px}.tabs .chip{flex:1}
+.lbl2{font-size:13px;color:var(--muted);margin:14px 0 4px;display:block}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--rule);background:var(--card);font-weight:600}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:#B3261E;border-color:#B3261E55}.btn.danger.arm{background:#B3261E;color:#fff}
+.muted{color:var(--muted);font-size:14px}
+.gps{font:500 13px var(--mono);padding:6px 10px;border-radius:8px;background:var(--accent-soft);margin:0 0 8px}
+.gps.bad{background:#F6EBD6;color:#8A5A12}
+.free{display:flex;gap:8px}.free .btn{flex:none}
+.tg{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);min-height:36px}.tg input{width:20px;height:20px}
+#toast{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);z-index:1100;background:var(--ink);color:var(--paper);padding:6px 6px 6px 16px;border-radius:24px;display:none;align-items:center;gap:12px;max-width:calc(100% - 24px);box-shadow:0 6px 20px #0006}
+#toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toast button{min-height:38px;padding:0 14px;border-radius:19px;border:0;background:var(--accent);color:#fff;font-weight:600;flex:none}
+@media(max-width:600px){header h1{font-size:18px}header .lab{display:none}header .prog b{font-size:16px}.hbtn{padding:0 10px}}
+#banner{right:64px}
+ol.steps{padding-left:20px;margin:6px 0}ol.steps li{margin:4px 0;font-size:14px}
+code{font:13px var(--mono);overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Brolo · rilievo</h1><div class="sub" id="sync">Rilievo alberi</div></div>
+  <div class="prog"><b id="pg">0 / 0</b><span class="lab">piante mappate</span></div>
+  <button class="hbtn" id="listBtn" type="button">Elenco</button>
+  <button class="hbtn" id="setBtn" type="button" aria-label="Impostazioni">⚙︎</button>
+</header>
+<main>
+  <div id="map"></div>
+  <div id="banner"></div>
+  <div id="hint"><span id="hintTxt">Tocca la mappa dove si trova l'albero</span><button type="button" id="hintDone">Fine</button></div>
+  <div id="dock">
+    <button id="me" type="button" aria-label="Centra sulla mia posizione">◎</button>
+    <button id="here" type="button">Segna qui<small id="hereAcc">attendo il GPS…</small></button>
+    <button id="hand" type="button">＋ A mano</button>
+  </div>
+  <aside id="sheet" aria-live="polite"></aside>
+  <div id="toast"><span id="toastTxt"></span><button type="button" id="toastBtn">Annulla</button></div>
+</main>
+<script type="application/json" id="plants">{"items":[{"i":"tsg-01-001","a":"TSG 01·001","c":1,"t":"Bigarreau Moreau","s":"Prunus avium · Ciliegia Bigarreau","n":1},{"i":"tsg-01-002","a":"TSG 01·002","c":1,"t":"Ciliegia Grossa di Pistoia","s":"Prunus avium · Ciliegia Grossa di Pistoia","n":1},{"i":"tsg-01-003","a":"TSG 01·003","c":1,"t":"Ciliegio Sweetheart (Sumtare)","s":"Prunus avium 'Sweetheart' · Ciliegia Sweetheart","n":1},{"i":"tsg-01-004","a":"TSG 01·004","c":1,"t":"Ciliegia Mora Nera Grossa","s":"Prunus avium · Ciliegia mora nera","n":1},{"i":"tsg-01-005","a":"TSG 01·005","c":1,"t":"Ciliegio Sunburst","s":"Prunus avium 'Sunburst' · Ciliegia Sunburst","n":1},{"i":"tsg-01-006","a":"TSG 01·006","c":1,"t":"Ciliegia Swing","s":"Prunus avium 'Swing' · Ciliegia Swing","n":1},{"i":"tsg-01-007","a":"TSG 01·007","c":1,"t":"Ciliegia Limona Bianca","s":"Prunus avium 'Limona' · Ciliegia Limona bianca","n":1},{"i":"tsg-01-008","a":"TSG 01·008","c":1,"t":"Ciliegia Precoce d'Aprile","s":"Prunus avium · Ciliegia precoce","n":1},{"i":"tsg-01-009","a":"TSG 01·009","c":1,"t":"Ciliegio Ceresa di Montecastello","s":"Prunus avium · Ciliegia Ceresa","n":1},{"i":"tsg-01-010","a":"TSG 01·010","c":1,"t":"Ciliegio Canino (Prunus mahaleb)","s":"Prunus mahaleb · Ciliegio canino / Mahaleb","n":1},{"i":"tsg-01-011","a":"TSG 01·011","c":1,"t":"Ciliegia Visciola Nera Maioli","s":"Prunus cerasus · Visciola nera","n":1},{"i":"tsg-01-012","a":"TSG 01·012","c":1,"t":"Ciliegia Fior di Maggio","s":"Prunus avium · Ciliegia Fior di Maggio","n":1},{"i":"tsg-01-013","a":"TSG 01·013","c":1,"t":"Prunus tomentosa 'Orient'","s":"Prunus tomentosa 'Orient' · Ciliegio di Nanchino / Ciliegio tomentoso","n":1},{"i":"tsg-01-014","a":"TSG 01·014","c":1,"t":"Ciliegia Durone Giallo Iotti","s":"Prunus avium · Durone giallo","n":1},{"i":"tsg-01-015","a":"TSG 01·015","c":1,"t":"Prunus tomentosa 'Snovit' ×2","s":"Prunus tomentosa 'Snovit' · Ciliegio di Nanchino / Ciliegio tomentoso","n":2},{"i":"tsg-01-016","a":"TSG 01·016","c":1,"t":"Ciliegia Albenga","s":"Prunus avium · Ciliegia Albenga","n":1},{"i":"tsg-01-017","a":"TSG 01·017","c":1,"t":"Ciliegia Durone Giallo del Poggio","s":"Prunus avium · Durone giallo del Poggio","n":1},{"i":"tsg-01-018","a":"TSG 01·018","c":1,"t":"Ciliegia Progressiflora","s":"Prunus cerasus 'Progressiflora' (ciliegio acido / visciola) · Ciliegio acido Progressiflora, Amarena rifiorente","n":1},{"i":"tsg-01-019","a":"TSG 01·019","c":1,"t":"Ciliegio nano 'Carmine Jewel'","s":"Prunus cerasus × P. fruticosa (indicato anche come Prunus × kerrasis) 'Carmine Jewel' · Griotta nana, Dwarf sour cherry","n":1},{"i":"tsg-01-020","a":"TSG 01·020","c":1,"t":"Prunus tomentosa 'White Ninja'","s":"Prunus tomentosa 'White Ninja' · Ciliegio di Nanchino a frutto bianco","n":1},{"i":"tsg-01-021","a":"TSG 01·021","c":1,"t":"Durone Nero di Vignola ×2","s":"Prunus avium ‘Durone Nero I’ · Durone nero / Ciliegia di Vignola","n":2},{"i":"tsg-02-001","a":"TSG 02·001","c":2,"t":"Susino Angeleno","s":"Prunus salicina 'Angeleno' · Susina Angeleno","n":1},{"i":"tsg-02-002","a":"TSG 02·002","c":2,"t":"Susino Buccia Rossa Sangue di Drago","s":"Prunus salicina · Susina Sangue di Drago","n":1},{"i":"tsg-02-003","a":"TSG 02·003","c":2,"t":"Regina Claudia Gialla","s":"Prunus domestica · Regina Claudia gialla","n":1},{"i":"tsg-02-004","a":"TSG 02·004","c":2,"t":"Susino Buccia Verde Regina Claudia","s":"Prunus domestica · Regina Claudia verde","n":1},{"i":"tsg-02-005","a":"TSG 02·005","c":2,"t":"Prunus domestica Silvia","s":"Prunus domestica 'Silvia' · Susina Silvia","n":1},{"i":"tsg-02-006","a":"TSG 02·006","c":2,"t":"Susino Buccia Viola Scuro Black Amber","s":"Prunus salicina 'Black Amber' · Susina Black Amber","n":1},{"i":"tsg-02-007","a":"TSG 02·007","c":2,"t":"Susino Harnas","s":"Prunus domestica 'Harnas' · Susina Harnas","n":1},{"i":"tsg-02-008","a":"TSG 02·008","c":2,"t":"Mirabolano Profumato","s":"Prunus cerasifera · Mirabolano profumato","n":1},{"i":"tsg-02-009","a":"TSG 02·009","c":2,"t":"Prugna Santa Rosa Antica","s":"Prunus salicina 'Santa Rosa' · Prugna Santa Rosa","n":1},{"i":"tsg-02-010","a":"TSG 02·010","c":2,"t":"Susino Buccia Viola (varietà sconosciuta)","s":"Prunus domestica o salicina · Susina viola (ignota)","n":1},{"i":"tsg-02-011","a":"TSG 02·011","c":2,"t":"Prugna Haganta","s":"Prunus domestica 'Haganta' (sinonimo commerciale 'Gigant') · Susina Haganta","n":1},{"i":"tsg-02-012","a":"TSG 02·012","c":2,"t":"Prugna Bianca di Milano","s":"Prunus domestica · Prugna bianca di Milano","n":1},{"i":"tsg-02-013","a":"TSG 02·013","c":2,"t":"Mirabolano Del Secchia","s":"Prunus cerasifera 'Del Secchia' · Mirabolano Del Secchia","n":1},{"i":"tsg-02-014","a":"TSG 02·014","c":2,"t":"Mirabolano San Giovanni","s":"Prunus cerasifera 'San Giovanni' · Mirabolano San Giovanni","n":1},{"i":"tsg-02-015","a":"TSG 02·015","c":2,"t":"Prunus cerasifera 'Trailblazer'","s":"Prunus cerasifera 'Trailblazer' · Mirabolano a foglia rossa Trailblazer, susino-ciliegia ornamentale","n":1},{"i":"tsg-02-016","a":"TSG 02·016","c":2,"t":"Susino 'Bella Mira' (mirabella 'Bellamira')","s":"Prunus domestica (probabile 'Bellamira', tipo mirabella – subsp. syriaca) · Bella Mira","n":1},{"i":"tsg-03-001","a":"TSG 03·001","c":3,"t":"Pluot Flavor Supreme","s":"Prunus (ibrido susino × albicocca) · Pluot / Susino-albicocca","n":1},{"i":"tsg-03-002","a":"TSG 03·002","c":3,"t":"Aprisally ×2","s":"Prunus (ibrido interspecifico albicocco × susino) · Aprisally / Aprisali","n":2},{"i":"tsg-03-003","a":"TSG 03·003","c":3,"t":"Susincocco","s":"Prunus (ibrido susino × albicocco) · Susincocco","n":1},{"i":"tsg-03-004","a":"TSG 03·004","c":3,"t":"Aprimira","s":"Prunus domestica 'Aprimira' (commercializzata come 'albicocca-mirabella') · Aprimira","n":1},{"i":"tsg-03-005","a":"TSG 03·005","c":3,"t":"Biricoccolo Gigante di Budrio","s":"Prunus × dasycarpa (ibrido albicocco × mirabolano) · Biricoccolo","n":1},{"i":"tsg-03-006","a":"TSG 03·006","c":3,"t":"Komet (interspecifico)","s":"Prunus (ibrido) · Komet (interspecifico)","n":1},{"i":"tsg-03-007","a":"TSG 03·007","c":3,"t":"Susegio (9FI18) ×2","s":"Prunus (ibrido susino × ciliegio) · Susegio / Susino-ciliegio","n":2},{"i":"tsg-03-008","a":"TSG 03·008","c":3,"t":"Aprikyra","s":"Prunus (ibrido interspecifico albicocco × susino, commercializzato come 'albicocca-ciliegia') · Aprikyra","n":1},{"i":"tsg-03-009","a":"TSG 03·009","c":3,"t":"Susina Vampira® ‘Giant’ (polpa rossa)","s":"Prunus domestica Vampira® (cultivar da verificare) · Susina a polpa rossa / Rotfleischige Pflaume","n":1},{"i":"tsg-03-010","a":"TSG 03·010","c":3,"t":"Ibrido Prugna-Albicocca-Pesca \"Rose d'Ebène\"","s":"Prunus hybr. (susino × albicocco × pesco) 'Rose d'Ebène' · Ibrido interspecifico a tre specie","n":1},{"i":"tsg-03-011","a":"TSG 03·011","c":3,"t":"Ibrido Nettarina-Albicocca \"Perle de Miel\"","s":"Prunus hybr. (pesco noce × albicocco) 'Perle de Miel' · Ibrido interspecifico","n":1},{"i":"tsg-03-012","a":"TSG 03·012","c":3,"t":"Biricoccolo Vesuviano","s":"Prunus × dasycarpa (ibrido naturale albicocco × mirabolano) · Biricoccolo vesuviano","n":1},{"i":"tsg-03-013","a":"TSG 03·013","c":3,"t":"Susina Vampira® 'Mirell' (polpa rossa)","s":"Prunus domestica Vampira® 'Mirell' · Susina a polpa rossa Mirell","n":1},{"i":"tsg-03-014","a":"TSG 03·014","c":3,"t":"Cherrykhose (Cherrykose)","s":"Prunus (ibrido interspecifico ciliegia × albicocco; parentela non verificata) · Cherrykose, Abricot-cerise","n":1},{"i":"tsg-03-015","a":"TSG 03·015","c":3,"t":"Prunus × dasycarpa 'Ex-Lian' (albicocco nero)","s":"Prunus × dasycarpa 'Ex-Lian' · Abricot noir, Albicocco nero","n":1},{"i":"tsg-03-016","a":"TSG 03·016","c":3,"t":"Prunus × dasycarpa 'Mesh Mesh Amrah' (albicocco nero)","s":"Prunus × dasycarpa 'Mesh Mesh Amrah' · Abricot noir d'Afrique, Albicocco nero","n":1},{"i":"tsg-03-017","a":"TSG 03·017","c":3,"t":"Pluerry 'Candy Heart' (susino × ciliegio)","s":"Prunus (ibrido interspecifico susino × ciliegio, Pluerry™) 'Candy Heart' · Prune-cerise Candy Heart","n":1},{"i":"tsg-03-018","a":"TSG 03·018","c":3,"t":"Pluerry 'Sweet Treat' (susino × ciliegio)","s":"Prunus (ibrido interspecifico susino × ciliegio, Pluerry™) 'Sweet Treat' · Prune-cerise Sweet Treat","n":1},{"i":"tsg-03-019","a":"TSG 03·019","c":3,"t":"Ibrido susino × albicocco × pesco 'Bella'","s":"Prunus (ibrido interspecifico complesso susino × albicocco × pesco) 'Bella' · Hybride Prune × Abricot × Pêche 'Bella'","n":1},{"i":"tsg-04-001","a":"TSG 04·001","c":4,"t":"Melo Karneval®","s":"Malus domestica 'Karneval' · Mela Karneval®","n":1},{"i":"tsg-04-002","a":"TSG 04·002","c":4,"t":"Melo Granny Smith","s":"Malus domestica 'Granny Smith' · Mela Granny Smith","n":1},{"i":"tsg-04-003","a":"TSG 04·003","c":4,"t":"Mela Geneva Crab","s":"Malus 'Geneva Crab' · Mela selvatica Geneva","n":1},{"i":"tsg-04-004","a":"TSG 04·004","c":4,"t":"Melo Golden Delicious","s":"Malus domestica 'Golden Delicious' · Mela Golden Delicious","n":1},{"i":"tsg-04-005","a":"TSG 04·005","c":4,"t":"Mela Alpistella","s":"Malus domestica 'Alpistella' · Mela Alpistella","n":1},{"i":"tsg-04-006","a":"TSG 04·006","c":4,"t":"Melo Gala","s":"Malus domestica 'Gala' · Mela Gala","n":1},{"i":"tsg-04-007","a":"TSG 04·007","c":4,"t":"Melo Fuji","s":"Malus domestica 'Fuji' · Mela Fuji","n":1},{"i":"tsg-04-008","a":"TSG 04·008","c":4,"t":"Mela Vampira® (polpa rossa)","s":"Malus domestica (var. a polpa rossa) · Mela Vampira® (polpa rossa)","n":1},{"i":"tsg-04-009","a":"TSG 04·009","c":4,"t":"Black Star / Original Schwarzer Edelapfel","s":"Malus domestica · Mela nera Schwarzer","n":1},{"i":"tsg-04-010","a":"TSG 04·010","c":4,"t":"Melo 'Simontornyai vérálma' (Veralma Apple)","s":"Malus 'Simontornyai vérálma' (melo ornamentale-ibrido a polpa rossa) · Mela sanguigna di Simontornya / Veralma apple","n":1},{"i":"tsg-04-011","a":"TSG 04·011","c":4,"t":"Pommier de Kazakhstan (Malus sieversii)","s":"Malus sieversii · Melo selvatico del Kazakhstan","n":1},{"i":"tsg-04-012","a":"TSG 04·012","c":4,"t":"Mela Calvilla Porpora","s":"Malus domestica 'Calvilla Porpora' · Mela Calvilla porpora","n":1},{"i":"tsg-04-013","a":"TSG 04·013","c":4,"t":"Melo 'Blush Rosette' (polpa rosa)","s":"Malus domestica 'Blush Rosette'™ (Etter 14-1) · Melo a polpa rosa","n":1},{"i":"tsg-04-014","a":"TSG 04·014","c":4,"t":"Melo 'Truskawkowe Nietschnera' (Ničnera Zemeņu)","s":"Malus domestica 'Ničnera Zemeņu' (sin. 'Erdbeerapfel Nitschners', 'Truskawkowe Nietschnera') · Mela fragola di Nietschner","n":1},{"i":"tsg-04-015","a":"TSG 04·015","c":4,"t":"Melo del Libano (Malus trilobata)","s":"Malus trilobata (sin. Eriolobus trilobatus) · Melo selvatico del Libano, Lebanese wild apple","n":1},{"i":"tsg-04-016","a":"TSG 04·016","c":4,"t":"Melo selvatico europeo (Malus sylvestris)","s":"Malus sylvestris (L.) Mill. · Melo selvatico europeo, European crab apple","n":1},{"i":"tsg-05-001","a":"TSG 05·001","c":5,"t":"Pera Williams","s":"Pyrus communis 'Williams' · Pera Williams","n":1},{"i":"tsg-05-002","a":"TSG 05·002","c":5,"t":"Nashi Hosui","s":"Pyrus pyrifolia 'Hosui' · Nashi Hosui","n":1},{"i":"tsg-05-003","a":"TSG 05·003","c":5,"t":"Pera Martin Sec","s":"Pyrus communis 'Martin Sec' · Pera Martin Sec","n":1},{"i":"tsg-05-004","a":"TSG 05·004","c":5,"t":"Pera Vampira® ‘Sommerblutbirne’ (polpa rossa)","s":"Pyrus communis ‘Vampira®’ · Pera a polpa rossa / Rotfleischige Birne","n":1},{"i":"tsg-05-005","a":"TSG 05·005","c":5,"t":"Nashi Shinko","s":"Pyrus pyrifolia 'Shinko' · Nashi Shinko","n":1},{"i":"tsg-05-006","a":"TSG 05·006","c":5,"t":"Cotogna Cinese","s":"Pseudocydonia sinensis · Cotogna cinese / Cotogno cinese","n":1},{"i":"tsg-05-007","a":"TSG 05·007","c":5,"t":"Pyrus × sinkiangensis (Poirier de Xinjiang)","s":"Pyrus × sinkiangensis · Pero di Xinjiang","n":1},{"i":"tsg-05-008","a":"TSG 05·008","c":5,"t":"Nashi Yu Hong","s":"Pyrus pyrifolia 'Yu Hong' (sinonimo commerciale 'Rainbow') · Nashi Yu Hong","n":1},{"i":"tsg-05-009","a":"TSG 05·009","c":5,"t":"Pera Guardia Svizzera (Panascè)","s":"Pyrus communis · Pera Guardia Svizzera (Panascè)","n":1},{"i":"tsg-05-010","a":"TSG 05·010","c":5,"t":"Pera Tsu Li (Pyrus ussuriensis × bretschneideri)","s":"Pyrus × bretschneideri 'Tsu Li' (酥梨) · Pera cinese Tsu Li, Poire chinoise","n":1},{"i":"tsg-05-011","a":"TSG 05·011","c":5,"t":"Cotogno 'Aromatnaja' (cotogno da tavola)","s":"Cydonia oblonga 'Aromatnaja' · Cotogno Aromatnaja, Coing à couteau ('Hemus' nel nome commerciale del vivaio)","n":1},{"i":"tsg-05-012","a":"TSG 05·012","c":5,"t":"Cotogno 'Kirmizi Ayva' (cotogno rosso)","s":"Cydonia oblonga 'Kirmizi Ayva' · Cotogno rosso, Coing rouge (kırmızı ayva = 'cotogna rossa' in turco)","n":1},{"i":"tsg-05-013","a":"TSG 05·013","c":5,"t":"Pera Ya Li (Pyrus × bretschneideri)","s":"Pyrus × bretschneideri 'Ya Li' (鸭梨, 'pera anatra') · Pera cinese Ya Li, Poire canard","n":1},{"i":"tsg-06-001","a":"TSG 06·001","c":6,"t":"Caco Mela Jiro","s":"Diospyros kaki 'Jiro' · Caco mela Jiro","n":1},{"i":"tsg-06-002","a":"TSG 06·002","c":6,"t":"Caco comune (prob. Vaniglia o Ragno)","s":"Diospyros kaki · Caco comune (Vaniglia/Ragno)","n":1},{"i":"tsg-06-003","a":"TSG 06·003","c":6,"t":"Kuro Gaki","s":"Diospyros kaki 'Kuro Gaki' · Caco nero Kuro Gaki","n":1},{"i":"tsg-06-004","a":"TSG 06·004","c":6,"t":"Diospyros kaki 'Nikita's Gift'","s":"Diospyros kaki × D. virginiana 'Nikita's Gift' · Caco Nikita's Gift","n":1},{"i":"tsg-06-005","a":"TSG 06·005","c":6,"t":"Albero di Sant'Andrea (Diospyros lotus)","s":"Diospyros lotus L. (Ebenaceae) · Albero di Sant'Andrea, loto falso, legno santo; date-plum in inglese","n":1},{"i":"tsg-06-006","a":"TSG 06·006","c":6,"t":"Caco americano 'Yates' (Diospyros virginiana)","s":"Diospyros virginiana L. 'Yates' (Ebenaceae) · Caco americano; American persimmon in inglese","n":1},{"i":"tsg-07-001","a":"TSG 07·001","c":7,"t":"Pesco (varietà sconosciuta) ×2","s":"Prunus persica · Pesco (ignoto)","n":2},{"i":"tsg-07-002","a":"TSG 07·002","c":7,"t":"Pesca Noce Piatta (Platicarpa/Saturnia)","s":"Prunus persica var. platycarpa · Pesca noce piatta (tabacchiera/Saturnia)","n":1},{"i":"tsg-07-003","a":"TSG 07·003","c":7,"t":"Pesca Sanguigna","s":"Prunus persica (gruppo \"sanguinella\", polpa rossa) · Pesca sanguigna","n":1},{"i":"tsg-07-004","a":"TSG 07·004","c":7,"t":"Pesca Sanguigna Tardiva di Chanas ×2","s":"Prunus persica 'Sanguigna Tardiva di Chanas' · Pesca a polpa rossa","n":2},{"i":"tsg-08-001","a":"TSG 08·001","c":8,"t":"Albicocco (varietà sconosciuta – frutto giallo)","s":"Prunus armeniaca · Albicocco (ignoto)","n":1},{"i":"tsg-08-002","a":"TSG 08·002","c":8,"t":"Albicocca Vampira® ‘Violet’ (polpa rossa)","s":"Prunus armeniaca ‘Vampira®’ · Albicocca a polpa rossa / Rotfleischige Aprikose","n":1},{"i":"tsg-08-003","a":"TSG 08·003","c":8,"t":"Albicocca SunRosso","s":"Prunus armeniaca 'SunRosso' (sinonimo 'Rubista') · Albicocca SunRosso","n":1},{"i":"tsg-08-004","a":"TSG 08·004","c":8,"t":"Albicocca Lambertin","s":"Prunus armeniaca 'Lambertin' · Albicocca Lambertin","n":1},{"i":"tsg-09-001","a":"TSG 09·001","c":9,"t":"Fico (fichi scuri – varietà sconosciuta)","s":"Ficus carica · Fico comune (fichi scuri)","n":1},{"i":"tsg-09-002","a":"TSG 09·002","c":9,"t":"Fico Ice Crystal","s":"Ficus carica 'Ice Crystal' · Fico Ice Crystal","n":1},{"i":"tsg-09-003","a":"TSG 09·003","c":9,"t":"Fico 'Panascè'","s":"Ficus carica 'Panascè' · Tiger fig","n":1},{"i":"tsg-10-001","a":"TSG 10·001","c":10,"t":"Melograno Nero","s":"Punica granatum (var. nera) · Melograno nero","n":1},{"i":"tsg-10-002","a":"TSG 10·002","c":10,"t":"Melograno Nero Dolce","s":"Punica granatum (var. nera dolce) · Melograno nero dolce","n":1},{"i":"tsg-11-001","a":"TSG 11·001","c":11,"t":"Nespolo di Germania","s":"Mespilus germanica · Nespolo di Germania","n":1},{"i":"tsg-11-002","a":"TSG 11·002","c":11,"t":"Nespolo del Giappone","s":"Eriobotrya japonica · Nespolo del Giappone","n":1},{"i":"tsg-11-003","a":"TSG 11·003","c":11,"t":"Sorbo Burka","s":"Sorbus 'Burka' (ibrido Sorbus aucuparia × Sorbaronia) · Sorbo a frutto grosso / Rowan Burka","n":1},{"i":"tsg-11-004","a":"TSG 11·004","c":11,"t":"Shipova (× Sorbopyrus auricularis)","s":"× Sorbopyrus auricularis (sin. × Pyraria irregularis) · Shipova, Pero di Bollwiller, Poirier de Bollwiller","n":1},{"i":"tsg-11-005","a":"TSG 11·005","c":11,"t":"Crataegomespilus grandifolia (Nespolo a grandi foglie)","s":"× Crataemespilus grandiflora (nome commerciale: Crataegomespilus grandifolia) · Néflier à grandes feuilles","n":1},{"i":"tsg-11-006","a":"TSG 11·006","c":11,"t":"Sorbus 'Granatnaja' (sorbo × biancospino)","s":"× Crataegosorbus 'Granatnaja' (Sorbus aucuparia × Crataegus sanguinea) · Sorbo 'Granatnaja', Sorbier hybride","n":1},{"i":"tsg-11-007","a":"TSG 11·007","c":11,"t":"+Crataegomespilus 'Jules d'Asnières' (chimera nespolo + biancospino)","s":"+ Crataegomespilus dardarii 'Jules d'Asnières' (sin. C. asnieresii) · Chimera da innesto Crataegus + Mespilus","n":1},{"i":"tsg-11-008","a":"TSG 11·008","c":11,"t":"Sorbus domestica ×2","s":"Sorbus domestica · Sorbo domestico / Sorba","n":2},{"i":"tsg-12-001","a":"TSG 12·001","c":12,"t":"Azzeruolo Bianco Gigante","s":"Crataegus azarolus · Azzeruolo bianco gigante","n":1},{"i":"tsg-12-002","a":"TSG 12·002","c":12,"t":"Crataegus pennsylvanica","s":"Crataegus pennsylvanica · Biancospino americano","n":1},{"i":"tsg-12-003","a":"TSG 12·003","c":12,"t":"Azzeruolo Pom Lazarein Rosso","s":"Crataegus azarolus · Azzeruolo rosso Lazarein","n":1},{"i":"tsg-12-004","a":"TSG 12·004","c":12,"t":"Crataegus tanacetifolia (var. Konya)","s":"Crataegus tanacetifolia · Biancospino anatolico","n":1},{"i":"tsg-12-005","a":"TSG 12·005","c":12,"t":"Crataegus pinnatifida (var. Big Golden Star)","s":"Crataegus pinnatifida var. major · Biancospino cinese grande / Shānzhā (山楂)","n":1},{"i":"tsg-12-006","a":"TSG 12·006","c":12,"t":"Crataegus mexicana (var. Stipulacea)","s":"Crataegus mexicana (syn. C. stipulacea) · Biancospino messicano - Tejocote - Manzanita","n":1},{"i":"tsg-12-007","a":"TSG 12·007","c":12,"t":"Crataegus pinnatifida \"Big Mao Mao\" (Aubépine chinoise)","s":"Crataegus pinnatifida 'Big Mao Mao' · Biancospino cinese Big Mao Mao / Shanzha","n":1},{"i":"tsg-12-008","a":"TSG 12·008","c":12,"t":"Crataegus × grignonensis","s":"Crataegus × grignonensis Mouill. · Biancospino di Grignon","n":1},{"i":"tsg-12-009","a":"TSG 12·009","c":12,"t":"Azzeruolo 'Rosa'","s":"Crataegus azarolus 'Rosa' · Azzeruolo a frutto rosa","n":1},{"i":"tsg-13-001","a":"TSG 13·001","c":13,"t":"Amelanchier alnifolia 'Smoky'","s":"Amelanchier alnifolia · Amelanchier Smoky","n":1},{"i":"tsg-13-002","a":"TSG 13·002","c":13,"t":"Amelanchier × grandiflora 'Princess Diana'","s":"Amelanchier × grandiflora 'Princess Diana' · Pero corvino ibrido","n":1},{"i":"tsg-13-003","a":"TSG 13·003","c":13,"t":"Amelanchier alnifolia 'Northline'","s":"Amelanchier alnifolia · Amelanchier Northline","n":1},{"i":"tsg-14-001","a":"TSG 14·001","c":14,"t":"Lycium barbarum (var. No.1)","s":"Lycium barbarum · Bacca di Goji rossa","n":1},{"i":"tsg-14-002","a":"TSG 14·002","c":14,"t":"Lycium barbarum Giallo (var. Amber Sweet Gold)","s":"Lycium barbarum · Bacca di Goji gialla","n":1},{"i":"tsg-15-001","a":"TSG 15·001","c":15,"t":"Elaeagnus umbellata (var. Sweet'N'Sour)","s":"Elaeagnus umbellata · Oleastro autunnale / Autumn Olive","n":1},{"i":"tsg-15-002","a":"TSG 15·002","c":15,"t":"Elaeagnus multiflora (Goumi del Giappone) (9FL70)","s":"Elaeagnus multiflora · Goumi / Natsugumi / Cherry Silverberry","n":1},{"i":"tsg-15-003","a":"TSG 15·003","c":15,"t":"Elaeagnus umbellata Giallo (var. Fortunella)","s":"Elaeagnus umbellata · Oleastro autunnale giallo","n":1},{"i":"tsg-15-004","a":"TSG 15·004","c":15,"t":"Olivagno (Elaeagnus angustifolia)","s":"Elaeagnus angustifolia L. (Elaeagnaceae) · Olivagno, olivo di Boemia; senjed in persiano, iğde in turco","n":1},{"i":"tsg-16-001","a":"TSG 16·001","c":16,"t":"Ziziphus jujuba senza spine (var. Dongzao)","s":"Ziziphus jujuba · Giuggiolo / Dattero cinese","n":1},{"i":"tsg-16-002","a":"TSG 16·002","c":16,"t":"Giuggiolo 'Meimizao'","s":"Ziziphus jujuba 'Meimizao' · Dattero cinese","n":1},{"i":"tsg-16-003","a":"TSG 16·003","c":16,"t":"Ziziphus jujuba ‘Lang’ (Giuggiolo pera)","s":"Ziziphus jujuba ‘Lang’ · Giuggiolo pera / Dattero cinese","n":1},{"i":"tsg-16-004","a":"TSG 16·004","c":16,"t":"Giuggiolo 'Mela'","s":"Ziziphus jujuba 'Mela' · Dattero cinese","n":1},{"i":"tsg-16-005","a":"TSG 16·005","c":16,"t":"Giuggiolo cinese ‘Li’","s":"Ziziphus jujuba ‘Li’ · Dattero cinese","n":1},{"i":"tsg-16-006","a":"TSG 16·006","c":16,"t":"Giuggiolo Fungo","s":"Ziziphus jujuba 'Fungo' · Giuggiolo a fungo","n":1},{"i":"tsg-16-007","a":"TSG 16·007","c":16,"t":"Giuggiolo 'Gheri's Géant'","s":"Ziziphus jujuba 'Gheri's Géant' · Giuggiolo Gheri's Giant","n":1},{"i":"tsg-16-008","a":"TSG 16·008","c":16,"t":"Giuggiolo 'Abundance'","s":"Ziziphus jujuba 'Abundance' · Giuggiolo Abundance","n":1},{"i":"tsg-17-001","a":"TSG 17·001","c":17,"t":"Pepe del Timut (Zanthoxylum armatum) ×4","s":"Zanthoxylum armatum · Pepe Timut himalayano","n":4},{"i":"tsg-17-002","a":"TSG 17·002","c":17,"t":"Zanthoxylum piperitum ×4","s":"Zanthoxylum piperitum · Sansho / Pepe giapponese","n":4},{"i":"tsg-17-003","a":"TSG 17·003","c":17,"t":"Zanthoxylum simulans (Pepe Sichuan) ×3","s":"Zanthoxylum simulans · Pepe del Sichuan","n":3},{"i":"tsg-17-004","a":"TSG 17·004","c":17,"t":"Zanthoxylum piperitum 'Purple Leaf'","s":"Zanthoxylum piperitum 'Purple Leaf' · Pepe giapponese a foglia viola","n":1},{"i":"tsg-17-005","a":"TSG 17·005","c":17,"t":"Falso Pepe (Schinus molle) ×3","s":"Schinus molle · Falso pepe / Pepe rosa","n":3},{"i":"tsg-17-006","a":"TSG 17·006","c":17,"t":"Pepe della Tasmania (Drimys aromatica) ×4","s":"Tasmannia lanceolata (sin. Drimys aromatica, D. lanceolata) · Pepe della Tasmania, Mountain pepper, Poivre de Tasmanie","n":4},{"i":"tsg-17-007","a":"TSG 17·007","c":17,"t":"Alloro benzoin (Lindera benzoin) ×3","s":"Lindera benzoin (L.) Blume (Lauraceae) · Alloro benzoin; spicebush in inglese","n":3},{"i":"tsg-17-008","a":"TSG 17·008","c":17,"t":"Liquirizia cinese (Glycyrrhiza uralensis)","s":"Glycyrrhiza uralensis Fisch. ex DC. (Fabaceae) · Liquirizia cinese, gancao (甘草) in cinese","n":1},{"i":"tsg-18-001","a":"TSG 18·001","c":18,"t":"Jiaogulan (Gynostemma pentaphyllum)","s":"Gynostemma pentaphyllum · Jiaogulan / Erba dell'immortalità","n":1},{"i":"tsg-18-002","a":"TSG 18·002","c":18,"t":"Toona sinensis 'Flamingo' ×2","s":"Toona sinensis · Toona / Cedro cinese","n":2},{"i":"tsg-19-001","a":"TSG 19·001","c":19,"t":"Asimina triloba 'Sunflower' (autofertile)","s":"Asimina triloba · Asimina / Pawpaw Sunflower","n":1},{"i":"tsg-19-002","a":"TSG 19·002","c":19,"t":"Asimina triloba 'Prima 1216' (autofertile)","s":"Asimina triloba · Asimina / Pawpaw Prima / Banane du pauvre","n":1},{"i":"tsg-19-003","a":"TSG 19·003","c":19,"t":"Asimina triloba 'Mango'","s":"Asimina triloba · Asimina Mango / Pawpaw Mango","n":1},{"i":"tsg-20-001","a":"TSG 20·001","c":20,"t":"Acca sellowiana 'Apollo' (autofertile)","s":"Acca sellowiana · Feijoa Apollo","n":1},{"i":"tsg-20-002","a":"TSG 20·002","c":20,"t":"Acca sellowiana 'Unique' (autofertile)","s":"Acca sellowiana · Feijoa Unique","n":1},{"i":"tsg-20-003","a":"TSG 20·003","c":20,"t":"Acca sellowiana 'Mammoth'","s":"Acca sellowiana · Feijoa Mammoth","n":1},{"i":"tsg-21-001","a":"TSG 21·001","c":21,"t":"Psidium cattleianum 'Rossa'","s":"Psidium cattleianum · Guava ciliegia rossa","n":1},{"i":"tsg-21-002","a":"TSG 21·002","c":21,"t":"Psidium cattleianum var. lucidum 'Gialla'","s":"Psidium cattleianum var. lucidum · Guava ciliegia gialla","n":1},{"i":"tsg-22-001","a":"TSG 22·001","c":22,"t":"Eugenia uniflora (Pitanga) ×2","s":"Eugenia uniflora · Pitanga / Ciliegia del Suriname","n":2},{"i":"tsg-22-002","a":"TSG 22·002","c":22,"t":"Avocado (Persea americana)","s":"Persea americana ('Avocatier commun', semenzale non innestato, varietà non indicata) · Avocado comune","n":1},{"i":"tsg-22-003","a":"TSG 22·003","c":22,"t":"Avocado 'Negra de la Cruz'","s":"Persea americana (razza messicana) · Avocado 'Negra de la Cruz'","n":1},{"i":"tsg-22-004","a":"TSG 22·004","c":22,"t":"Avocado 'Duke 7'","s":"Persea americana (razza messicana) · Avocado 'Duke 7'","n":1},{"i":"tsg-22-005","a":"TSG 22·005","c":22,"t":"Sapote bianco (Casimiroa edulis)","s":"Casimiroa edulis · Sapote bianco","n":1},{"i":"tsg-22-006","a":"TSG 22·006","c":22,"t":"Aberia (Dovyalis caffra) ×2","s":"Dovyalis caffra (sin. Aberia caffra) · Aberia, mela del Kei, «kei apple»","n":2},{"i":"tsg-22-007","a":"TSG 22·007","c":22,"t":"Wampi (Clausena lansium)","s":"Clausena lansium · Wampi, wampee, huángpí 黄皮","n":1},{"i":"tsg-23-001","a":"TSG 23·001","c":23,"t":"Limone (Citrus limon)","s":"Citrus × limon · Limone","n":1},{"i":"tsg-23-002","a":"TSG 23·002","c":23,"t":"Yuzu","s":"Citrus × junos (mandarino × papeda di Ichang) · Yuzu / Yuja (Corea) / Xiāngchéng 香橙 (Cina)","n":1},{"i":"tsg-23-003","a":"TSG 23·003","c":23,"t":"Limequat","s":"Citrus × floridana (lime Key × kumquat) · Limequat","n":1},{"i":"tsg-23-004","a":"TSG 23·004","c":23,"t":"Kucle","s":"Fortunella margarita × Citrus clementina · Kucle (kumquat ovale × clementina)","n":1},{"i":"tsg-23-005","a":"TSG 23·005","c":23,"t":"Mandarino 'Shangsa' (Changsha) su FA5","s":"Citrus reticulata 'Changsha' (venduto come 'Shangsa') su portinnesto FA5 · Mandarino rustico","n":1},{"i":"tsg-23-006","a":"TSG 23·006","c":23,"t":"Papeda di Ichang (Citrus ichangensis)","s":"Citrus ichangensis Swingle · Limone di Ichang, Ichang papeda","n":1},{"i":"tsg-23-007","a":"TSG 23·007","c":23,"t":"Mandarino Keraji","s":"Citrus keraji hort. ex Tanaka · Keraji (venduto anche come C. reticulata)","n":1},{"i":"tsg-23-008","a":"TSG 23·008","c":23,"t":"Huyou di Changshan","s":"Citrus × changshan-huyou Y.B.Chang · Changshan Huyou","n":1},{"i":"tsg-23-009","a":"TSG 23·009","c":23,"t":"Eremorange (Eremocitrus glauca × Citrus sinensis)","s":"Eremocitrus glauca (oggi Citrus glauca) × Citrus sinensis · Eremorange, ibrido di limetta del deserto australiana e arancio dolce","n":1},{"i":"tsg-23-010","a":"TSG 23·010","c":23,"t":"Sudachi (Citrus sudachi)","s":"Citrus sudachi · Sudachi, すだち","n":1},{"i":"tsg-23-011","a":"TSG 23·011","c":23,"t":"Ichangensis × Sinensis","s":"Citrus ichangensis × Citrus sinensis · Ibrido di papeda di Ichang e arancio dolce","n":1},{"i":"tsg-24-001","a":"TSG 24·001","c":24,"t":"Hovenia dulcis","s":"Hovenia dulcis · Uva del Giappone","n":1},{"i":"tsg-24-002","a":"TSG 24·002","c":24,"t":"Kalopanax septemlobus maximowiczii","s":"Kalopanax septemlobus f. maximowiczii · Kalopanax / Harigiri (venduto anche come 'Taranome')","n":1},{"i":"tsg-24-003","a":"TSG 24·003","c":24,"t":"Debregeasia orientalis (Fragola di salice) ×3","s":"Debregeasia orientalis C.J.Chen (Urticaceae) · Yanagi-ichigo, Fraise de saule","n":3},{"i":"tsg-24-004","a":"TSG 24·004","c":24,"t":"Xanthoceras sorbifolium ×3","s":"Xanthoceras sorbifolium · Noce della seta cinese","n":3},{"i":"tsg-24-005","a":"TSG 24·005","c":24,"t":"Cudrania tricuspidata ×2","s":"Cudrania tricuspidata / Maclura tricuspidata · Gelso cinese / Cudranio","n":2},{"i":"tsg-24-006","a":"TSG 24·006","c":24,"t":"Castanopsis sieboldii (Itajii)","s":"Castanopsis sieboldii · Castagno sempreverde giapponese (Itajii, Sudajii)","n":1},{"i":"tsg-24-007","a":"TSG 24·007","c":24,"t":"Akebia trifoliata","s":"Akebia trifoliata · Akebia a tre foglie, akebi (Giappone), bayuezha (Cina)","n":1},{"i":"tsg-24-008","a":"TSG 24·008","c":24,"t":"Akebia quinata 'Alba'","s":"Akebia quinata 'Alba' (sin. 'Shirobana') · Akebia a cinque foglie, a fiori bianchi","n":1},{"i":"tsg-24-009","a":"TSG 24·009","c":24,"t":"Akebia quinata 'Silver Bells'","s":"Akebia quinata 'Silver Bells' · Akebia a cinque foglie","n":1},{"i":"tsg-24-010","a":"TSG 24·010","c":24,"t":"Schisandra 'Sadova No 1' ×2","s":"Schisandra chinensis 'Sadova No 1' · Bacca dei cinque sapori, wǔwèizǐ 五味子","n":2},{"i":"tsg-24-011","a":"TSG 24·011","c":24,"t":"Decaisnea fargesii (Pianta dalle dita blu)","s":"Decaisnea fargesii · Pianta dalle dita blu, «dead man's fingers»","n":1},{"i":"tsg-24-012","a":"TSG 24·012","c":24,"t":"Akebia quinata 'Cream Form' ×2","s":"Akebia quinata 'Cream Form' (sin. cream-flowered) · Akebia a cinque foglie, a fiori crema","n":2},{"i":"tsg-24-013","a":"TSG 24·013","c":24,"t":"Akebia quinata (forma tipica)","s":"Akebia quinata · Akebia a cinque foglie, «chocolate vine», akebi (Giappone)","n":1},{"i":"tsg-24-014","a":"TSG 24·014","c":24,"t":"Yangmei 'Bai Mei' + impollinatore maschio (Myrica rubra) ×2","s":"Myrica rubra (Lour.) Siebold & Zucc. 'Bai Mei' (Myricaceae) · Yangmei, corbezzolo cinese; Chinese bayberry in inglese","n":2},{"i":"tsg-24-015","a":"TSG 24·015","c":24,"t":"Akebia quinata 'Variegata'","s":"Akebia quinata (Thunb. ex Houtt.) Decne. 'Variegata' (Lardizabalaceae) · Akebia a cinque foglie variegata, chocolate vine variegata","n":1},{"i":"tsg-25-001","a":"TSG 25·001","c":25,"t":"Nocciolo (Corylus avellana)","s":"Corylus avellana · Nocciolo comune","n":1},{"i":"tsg-25-002","a":"TSG 25·002","c":25,"t":"Nocciola Contorta 'Red Majestic'","s":"Corylus avellana 'Red Majestic' · Nocciolo contorto a foglia rossa","n":1},{"i":"tsg-26-001","a":"TSG 26·001","c":26,"t":"Mandorlo Dolce ×3","s":"Prunus dulcis · Mandorlo dolce","n":3},{"i":"tsg-27-001","a":"TSG 27·001","c":27,"t":"Corniolo Yantarnyi (9FA43)","s":"Cornus mas 'Yantarnyi' · Corniolo giallo ambra / Кизил Янтарний","n":1},{"i":"tsg-27-002","a":"TSG 27·002","c":27,"t":"Corniolo cinese (Cornus officinalis)","s":"Cornus officinalis · Corniolo asiatico, 山茱萸 (shān zhū yú), Japanese cornel","n":1},{"i":"tsg-27-003","a":"TSG 27·003","c":27,"t":"Corniolo Koralovyi Marka (9FA44)","s":"Cornus mas 'Koralovyi Marka' (Кораловий Марка; in commercio anche 'Koralowy Marka') · Corniolo / Corno selvatico","n":1},{"i":"tsg-28-001","a":"TSG 28·001","c":28,"t":"Olivello Spinoso Friesdorfer Orange (9OL28)","s":"Hippophae rhamnoides 'Friesdorfer Orange' · Olivello spinoso / Spino di Cristo / Sea buckthorn","n":1},{"i":"tsg-29-001","a":"TSG 29·001","c":29,"t":"Koelreuteria paniculata","s":"Koelreuteria paniculata · Albero dei lanternini / Golden rain tree","n":1},{"i":"tsg-29-002","a":"TSG 29·002","c":29,"t":"Sophora japonica","s":"Styphnolobium japonicum · Sofora / Albero delle pagode / Scholar tree","n":1},{"i":"tsg-29-003","a":"TSG 29·003","c":29,"t":"Prunus mume 'Beni-chidori'","s":"Prunus mume 'Beni-chidori' · Albicocco giapponese (ume) Beni-chidori","n":1},{"i":"tsg-29-004","a":"TSG 29·004","c":29,"t":"Albero del caramello (Cercidiphyllum japonicum)","s":"Cercidiphyllum japonicum · Katsura, Albero del caramello","n":1},{"i":"tsg-29-005","a":"TSG 29·005","c":29,"t":"Eucalyptus gunnii ×2","s":"Eucalyptus gunnii · Eucalipto di Gunn, «cider gum»","n":2},{"i":"tsg-29-006","a":"TSG 29·006","c":29,"t":"Corbezzolo (Arbutus unedo) – alberello","s":"Arbutus unedo L. (Ericaceae) · Corbezzolo; strawberry tree in inglese","n":1},{"i":"tsg-30-001","a":"TSG 30·001","c":30,"t":"Bambù Moso (Phyllostachys edulis)","s":"Phyllostachys edulis · Bambù gigante da pasto","n":1},{"i":"tsg-31-001","a":"TSG 31·001","c":31,"t":"Gelso Pakistan (Morus macroura 'Pakistan')","s":"Morus macroura · Gelso Pakistan / Shahtoot / Gelso himalayano","n":1},{"i":"tsg-31-002","a":"TSG 31·002","c":31,"t":"Gelso rosso (Morus rubra)","s":"Morus rubra · Gelso nordamericano","n":1},{"i":"tsg-31-003","a":"TSG 31·003","c":31,"t":"Gelso Pakistan Bianco (Morus alba 'Sharanpur')","s":"Morus alba 'Sharanpur' · Gelso bianco pakistano / Sharanpur mulberry","n":1},{"i":"tsg-31-004","a":"TSG 31·004","c":31,"t":"Gelso 'Illinois Everbearing' (Morus alba × rubra)","s":"Morus alba × M. rubra 'Illinois Everbearing' · Gelso Illinois Everbearing","n":1},{"i":"tsg-31-005","a":"TSG 31·005","c":31,"t":"Gelso 'Sangue e Latte'","s":"Morus alba 'Sangue e Latte' · Gelso Sangue e Latte, gelso bianco-rosa","n":1},{"i":"tsg-32-001","a":"TSG 32·001","c":32,"t":"Jostaberry","s":"Ribes × nidigrolaria · Jostaberry / Yostaberry / Casseille (FR)","n":1},{"i":"tsg-32-002","a":"TSG 32·002","c":32,"t":"Mirtillo Siberiano Zojka","s":"Lonicera kamtschatica 'Zojka' / Lonicera caerulea var. kamtschatica · Mirtillo siberiano / Haskap Zojka","n":1},{"i":"tsg-32-003","a":"TSG 32·003","c":32,"t":"Uva Spina Bianca","s":"Ribes uva-crispa (var. bianca) · Uva spina bianca / Gooseberry","n":1},{"i":"tsg-32-004","a":"TSG 32·004","c":32,"t":"Aronia prunifolia Viking","s":"Aronia prunifolia 'Viking' (spesso commercializzata come Aronia melanocarpa 'Viking') · Aronia Viking / Aronia a bacca nera","n":1},{"i":"tsg-32-005","a":"TSG 32·005","c":32,"t":"Uva Spina Rossa senza spine","s":"Ribes uva-crispa (forma rossa senza spine) · Uva spina rossa senza spine","n":1},{"i":"tsg-32-006","a":"TSG 32·006","c":32,"t":"Ribes sativum (Ribes bianco)","s":"Ribes sativum · Ribes bianco","n":1},{"i":"tsg-32-007","a":"TSG 32·007","c":32,"t":"Uva Spina Verde","s":"Ribes uva-crispa (var. verde) · Uva spina verde / Uva spina comune","n":1},{"i":"tsg-32-008","a":"TSG 32·008","c":32,"t":"Worcesterberry (Ribes divaricatum)","s":"Ribes divaricatum · Worcesterberry","n":1},{"i":"tsg-32-009","a":"TSG 32·009","c":32,"t":"Uva Spina Hinnonmäki Grön (verde)","s":"Ribes uva-crispa 'Hinnonmäki Grön' · Uva spina verde finlandese / Hinnonmaki Green","n":1},{"i":"tsg-32-010","a":"TSG 32·010","c":32,"t":"Uva Spina Hinnonmäki Gul (gialla)","s":"Ribes uva-crispa 'Hinnonmäki Gul' · Uva spina gialla finlandese / Hinnonmaki Yellow","n":1},{"i":"tsg-32-011","a":"TSG 32·011","c":32,"t":"Ribes nigrum ‘Cassissima Green Life’","s":"Ribes nigrum · Ribes nero / Cassis","n":1},{"i":"tsg-32-012","a":"TSG 32·012","c":32,"t":"Uva Spina Hinnonmäki Röd (rossa) ×2","s":"Ribes uva-crispa 'Hinnonmäki Röd' · Uva spina rossa finlandese / Hinnonmaki Red","n":2},{"i":"tsg-32-013","a":"TSG 32·013","c":32,"t":"Ribes rubrum (Ribes rosso)","s":"Ribes rubrum · Ribes rosso / Groseille","n":1},{"i":"tsg-32-014","a":"TSG 32·014","c":32,"t":"Uva Spina Achilles","s":"Ribes uva-crispa 'Achilles' · Uva spina Achilles / Gooseberry Achilles","n":1},{"i":"tsg-32-015","a":"TSG 32·015","c":32,"t":"Ribes rubrum ‘Rosalinn’ (rosa)","s":"Ribes rubrum ‘Rosalinn’ · Ribes rosso rosa","n":1},{"i":"tsg-32-016","a":"TSG 32·016","c":32,"t":"Lonicera kamtschatica ‘Boreal Beauty’ + ‘Eisbär Polar Bear’","s":"Lonicera kamtschatica · Mirtillo siberiano / Honeyberry / Haskap","n":2},{"i":"tsg-32-017","a":"TSG 32·017","c":32,"t":"Ribes odoratum (Clove Currant)","s":"Ribes odoratum · Ribes odoroso – Ribes chiodi di garofano","n":1},{"i":"tsg-32-018","a":"TSG 32·018","c":32,"t":"Murtilla (Ugni molinae 'Pretty Berry') ×3","s":"Ugni molinae 'Pretty Berry' (Myrtaceae) · Murta, Murtilla, Guava cilena, Chilean guava","n":3},{"i":"tsg-32-019","a":"TSG 32·019","c":32,"t":"Mirtillo gigante 'Goldtraube'","s":"Vaccinium corymbosum 'Goldtraube' (anche 'Goldtraube 71') · Mirtillo gigante americano","n":1},{"i":"tsg-32-020","a":"TSG 32·020","c":32,"t":"Maqui 'Solissimo' (Aristotelia chilensis)","s":"Aristotelia chilensis · Maqui, uva del Cile","n":1},{"i":"tsg-32-021","a":"TSG 32·021","c":32,"t":"Luma apiculata (Arrayán)","s":"Luma apiculata (sin. Myrtus luma) · Arrayán, mirto cileno","n":1},{"i":"tsg-32-022","a":"TSG 32·022","c":32,"t":"Sambuco 'Black Lace' (Sambucus nigra)","s":"Sambucus nigra f. porphyrophylla 'Eva' (Viburnaceae) · Sambuco nero a foglia porpora, nome commerciale Black Lace®","n":1},{"i":"tsg-33-001","a":"TSG 33·001","c":33,"t":"Amolo / Mirabolano (varietà sconosciuta) ×2","s":"Prunus cerasifera · Àmolo / Mirabolano","n":2},{"i":"tsg-34-001","a":"TSG 34·001","c":34,"t":"Rosa roxburghii normalis ×2","s":"Rosa roxburghii f. normalis · Rosa riccio / Rosa castagna / Chestnut rose","n":2},{"i":"tsg-34-002","a":"TSG 34·002","c":34,"t":"Rosa moyesii ‘Geranium’","s":"Rosa moyesii ‘Geranium’ · Rosa moyesii Geranium","n":1},{"i":"tsg-34-003","a":"TSG 34·003","c":34,"t":"Rosa pomifera ×2","s":"Rosa villosa (syn. Rosa pomifera) · Rosa mela / Apple rose","n":2},{"i":"tsg-34-004","a":"TSG 34·004","c":34,"t":"Rosa moyesii ‘Fargesii’","s":"Rosa moyesii f. fargesii · Rosa moyesii Fargesii","n":1},{"i":"tsg-34-005","a":"TSG 34·005","c":34,"t":"Rosa pimpinellifolia","s":"Rosa pimpinellifolia · Rosa spinosa / Burnet rose / Scots rose","n":1},{"i":"tsg-34-006","a":"TSG 34·006","c":34,"t":"Rosa villosa 'Karpatia' ×2","s":"Rosa villosa 'Karpatia' · Rosa mela 'Karpatia'","n":2},{"i":"tsg-34-007","a":"TSG 34·007","c":34,"t":"Rosa canina","s":"Rosa canina · Rosa canina / Dog rose / Grattacul","n":1},{"i":"tsg-34-008","a":"TSG 34·008","c":34,"t":"Rosa roxburghii 'Lampion'","s":"Rosa roxburghii 'Lampion' (Lens, 2013) · Rosa botanica Lampion","n":1},{"i":"tsg-34-009","a":"TSG 34·009","c":34,"t":"Rosa glauca (syn. rubrifolia)","s":"Rosa glauca Pourr. (syn. Rosa rubrifolia) · Redleaf rose / Rosa dal fogliame rosso","n":1},{"i":"tsg-35-001","a":"TSG 35·001","c":35,"t":"Uva Rosa (vite da tavola)","s":"Vitis vinifera L. (Vitaceae) · Uva da tavola a bacca rosa venduta da Vivai Maioli come «Uva Rosa»; varietà ufficiale non identificata","n":1}],"cats":[{"n":1,"name":"Ciliegi"},{"n":2,"name":"Susini e prugne"},{"n":3,"name":"Ibridi interspecifici"},{"n":4,"name":"Meli"},{"n":5,"name":"Peri, nashi e cotogni"},{"n":6,"name":"Cachi"},{"n":7,"name":"Peschi"},{"n":8,"name":"Albicocchi"},{"n":9,"name":"Fichi"},{"n":10,"name":"Melograni"},{"n":11,"name":"Nespoli e sorbi"},{"n":12,"name":"Azzeruoli e biancospini"},{"n":13,"name":"Amelanchier"},{"n":14,"name":"Goji"},{"n":15,"name":"Elaeagnus (goumi)"},{"n":16,"name":"Giuggioli"},{"n":17,"name":"Pepi e spezie"},{"n":18,"name":"Germogli e aromi"},{"n":19,"name":"Asimina"},{"n":20,"name":"Feijoa"},{"n":21,"name":"Guava"},{"n":22,"name":"Frutti tropicali rustici"},{"n":23,"name":"Agrumi"},{"n":24,"name":"Frutti asiatici rari"},{"n":25,"name":"Noccioli"},{"n":26,"name":"Mandorli"},{"n":27,"name":"Cornioli"},{"n":28,"name":"Olivello spinoso"},{"n":29,"name":"Alberi botanici rari"},{"n":30,"name":"Bambù"},{"n":31,"name":"Gelsi"},{"n":32,"name":"Piccoli frutti"},{"n":33,"name":"Mirabolani"},{"n":34,"name":"Rose da frutto"},{"n":35,"name":"Viti"}],"updated":"27/11/2026"}</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const OWNER='mistereight8',REPO='BrolodiSanGiorgio',BRANCH='main',FILE='alberi.json';
+const LS='brolo-rilievo-v1',TK='brolo-gh-token',VIEW='brolo-rilievo-view';
+const API=`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}`;
+const $=id=>document.getElementById(id);
+let P=JSON.parse($('plants').textContent);
+let byId,catName;
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[·.\-_'’]/g,' ').replace(/\s+/g,' ');
+const short=a=>String(a||'').replace(/^TSG\s*/,'');
+function indexPlants(){byId=new Map(P.items.map(p=>[p.i,p]));catName=new Map(P.cats.map(c=>[c.n,c.name]));
+  P.items.forEach(p=>{p.q=norm(p.a+' '+short(p.a).replace('·',' ')+' '+p.t+' '+p.s+' '+catName.get(p.c))});}
+indexPlants();
+const total=()=>P.items.reduce((s,p)=>s+(p.n||1),0);
+const col=c=>c?`hsl(${Math.round((c*137.508+200)%360)} 72% 52%)`:'#ddd';
+const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const token=()=>{try{return localStorage.getItem(TK)||''}catch(e){return ''}};
+
+/* ---------- storage ---------- */
+let store=lsGet(LS,{trees:{},seq:0,pushed:0});
+const live=()=>Object.values(store.trees).filter(t=>!t.del);
+const save=()=>lsSet(LS,store);
+function upsert(t){t.ts=Date.now();store.trees[t.id]=t;store.seq++;save();render();schedule()}
+function removeT(id){if(!store.trees[id])return;store.trees[id]={id,del:true,ts:Date.now()};store.seq++;save();render();schedule()}
+const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- GitHub sync ---------- */
+const enc=s=>btoa(unescape(encodeURIComponent(s)));
+const dec=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
+let syncing=false,lastErr='',timer=null;
+function status(){
+  const pend=store.seq-store.pushed;
+  let s;
+  if(!token())s='⚠︎ Solo su questo telefono · imposta il token';
+  else if(lastErr)s='⚠︎ '+lastErr+(pend?' · '+pend+' da inviare':'');
+  else if(syncing)s='Salvataggio…';
+  else if(pend)s=pend+' modifiche da inviare';
+  else s='✓ Salvato sul sito';
+  $('sync').textContent=s;
+}
+function schedule(){status();clearTimeout(timer);timer=setTimeout(sync,2500)}
+async function pull(){
+  const h={'Accept':'application/vnd.github+json'};if(token())h.Authorization='Bearer '+token();
+  const r=await fetch(API+'?ref='+BRANCH+'&t='+Date.now(),{headers:h,cache:'no-store'});
+  if(r.status===404)return{sha:null,trees:[]};
+  if(!r.ok)throw new Error(r.status===401?'token non valido':'lettura '+r.status);
+  const j=await r.json();const d=JSON.parse(dec(j.content||'')||'{}');
+  return{sha:j.sha,trees:Array.isArray(d.trees)?d.trees:[]};
+}
+function merge(remote){
+  let changed=false,localNewer=false;const rmap=new Map();
+  for(const rt of remote){if(!rt||!rt.id)continue;rmap.set(rt.id,rt);const lt=store.trees[rt.id];
+    if(!lt||(rt.ts||0)>(lt.ts||0)){store.trees[rt.id]=rt;changed=true}}
+  for(const lt of Object.values(store.trees)){const rt=rmap.get(lt.id);if(!rt||(lt.ts||0)>(rt.ts||0))localNewer=true}
+  if(changed){save();render()}
+  return localNewer;
+}
+async function sync(){
+  if(syncing||!navigator.onLine){status();return}
+  syncing=true;status();
+  try{
+    for(let attempt=0;attempt<3;attempt++){
+      const seqAt=store.seq;const rem=await pull();const need=merge(rem.trees);
+      if(!need||!token()){if(!need)store.pushed=Math.max(store.pushed,seqAt);break}
+      const body={message:'Rilievo alberi: '+live().length+' punti',branch:BRANCH,
+        content:enc(JSON.stringify({updated:new Date().toISOString(),trees:Object.values(store.trees)},null,1))};
+      if(rem.sha)body.sha=rem.sha;
+      const r=await fetch(API,{method:'PUT',headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+token(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(r.ok){store.pushed=seqAt;save();break}
+      if(r.status===409||r.status===422)continue;
+      throw new Error(r.status===401||r.status===403?'token non valido o senza permessi':'scrittura '+r.status);
+    }
+    lastErr='';
+  }catch(e){lastErr=e.message||'errore di rete'}
+  syncing=false;status();
+  if(store.seq>store.pushed&&token()&&!lastErr)schedule();
+}
+addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+setInterval(()=>{if(!document.hidden)sync()},90000);
+
+/* ---------- map ---------- */
+const map=L.map('map',{zoomControl:false,maxZoom:22,zoomSnap:0.5});
+L.control.zoom({position:'topright'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {maxNativeZoom:19,maxZoom:22,attribution:'Immagini © Esri, Maxar, Earthstar Geographics'}).addTo(map);
+const v=lsGet(VIEW,null);
+if(live().length)map.fitBounds(L.latLngBounds(live().map(t=>[t.lat,t.lng])).pad(0.3),{maxZoom:20});
+else if(v)map.setView([v.lat,v.lng],v.z);else map.setView([45.655,12.27],15);
+let viewSet=!!(v||live().length);
+map.on('moveend',()=>{const c=map.getCenter();lsSet(VIEW,{lat:c.lat,lng:c.lng,z:map.getZoom()})});
+const sizes=()=>{const z=map.getZoom(),el=map.getContainer();el.style.setProperty('--s',Math.max(5,Math.min(22,14*2**(z-19))).toFixed(1)+'px');el.classList.toggle('lbl',z>=19.5)};
+map.on('zoomend',sizes);sizes();
+
+/* ---------- GPS ---------- */
+let fixes=[],meM=null,meC=null,watching=false;
+function bestFix(){const f=fixes[fixes.length-1];return f&&Date.now()-f.t<15000?f:null}
+function startGps(){
+  if(watching||!navigator.geolocation){if(!navigator.geolocation)$('hereAcc').textContent='GPS non disponibile';return}
+  watching=true;
+  navigator.geolocation.watchPosition(p=>{
+    const f={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),t:Date.now()};
+    fixes.push(f);fixes=fixes.slice(-20);
+    const ll=[f.lat,f.lng];
+    if(!meM){meM=L.marker(ll,{icon:L.divIcon({className:'',iconSize:[0,0],html:'<div class="medot"></div>'}),interactive:false,zIndexOffset:-100}).addTo(map);
+      meC=L.circle(ll,{radius:f.acc,color:'#1a73e8',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
+    else{meM.setLatLng(ll);meC.setLatLng(ll).setRadius(f.acc)}
+    if(!viewSet){map.setView(ll,19);viewSet=true}
+    const b=bestFix();$('hereAcc').textContent='precisione ±'+b.acc+' m'+(b.acc>8?' · attendi':'');
+  },e=>{$('hereAcc').textContent=e.code===1?'posizione non autorizzata':'GPS non disponibile';watching=false},
+  {enableHighAccuracy:true,maximumAge:0,timeout:30000});
+}
+startGps();
+$('me').onclick=()=>{const b=bestFix();if(b)map.setView([b.lat,b.lng],Math.max(map.getZoom(),19));else{startGps();toast('In attesa del GPS…')}};
+
+/* ---------- markers ---------- */
+const markers=new Map();let sel=null,tmp=null;
+function info(t){const p=t.pid&&byId.get(t.pid);return{p,name:p?p.t:(t.name||'Albero senza nome'),acc:p?p.a:'',c:p?p.c:0}}
+function icon(t,cls=''){const i=info(t);return L.divIcon({className:'',iconSize:[0,0],iconAnchor:[0,0],
+  html:`<div class="tpin ${cls} ${t.pid?'':'custom'}" style="--c:${col(i.c)}"><i></i><b>${esc(i.acc?short(i.acc):i.name)}</b></div>`})}
+const placedMap=()=>{const m=new Map();for(const t of live())if(t.pid)m.set(t.pid,(m.get(t.pid)||0)+1);return m};
+function render(){
+  const L2=new Map(live().map(t=>[t.id,t]));
+  for(const[id,m]of markers)if(!L2.has(id)){map.removeLayer(m);markers.delete(id)}
+  for(const t of L2.values()){
+    let m=markers.get(t.id);const key=[t.lat,t.lng,t.pid,t.name,sel===t.id].join('|');
+    if(!m){m=L.marker([t.lat,t.lng],{icon:icon(t,sel===t.id?'sel':'')}).addTo(map);m._k=key;
+      m.on('click',e=>{L.DomEvent.stop(e);if(!addMode)openTree(t.id)});
+      m.on('dragend',()=>{const o=store.trees[t.id];if(!o||o.del)return;const ll=m.getLatLng();upsert({...o,lat:+ll.lat.toFixed(7),lng:+ll.lng.toFixed(7),moved:true});toast('Posizione aggiornata')});
+      markers.set(t.id,m)}
+    else if(m._k!==key){m.setLatLng([t.lat,t.lng]);m.setIcon(icon(t,sel===t.id?'sel':''));m._k=key}
+  }
+  const placed=placedMap();let done=0;for(const p of P.items)done+=Math.min(placed.get(p.i)||0,p.n||1);
+  const extra=live().filter(t=>!t.pid).length;
+  $('pg').textContent=done+' / '+total()+(extra?' + '+extra:'');
+}
+
+/* ---------- ui ---------- */
+let bt;function banner(s){$('banner').textContent=s;$('banner').style.display=s?'block':'none';clearTimeout(bt);if(s)bt=setTimeout(()=>banner(''),8000)}
+let tt,undoFn=null;function toast(s,undo){$('toastTxt').textContent=s;undoFn=undo||null;$('toastBtn').style.display=undo?'':'none';$('toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>{$('toast').style.display='none';undoFn=null},5000)}
+$('toastBtn').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('toast').style.display='none'};
+const sheet=$('sheet');
+function openSheet(h){sheet.innerHTML=h;sheet.classList.add('open');document.body.classList.add('sheet');sheet.scrollTop=0}
+function closeSheet(){sheet.classList.remove('open');document.body.classList.remove('sheet');sheet.innerHTML='';
+  if(tmp){map.removeLayer(tmp);tmp=null}
+  if(sel){const m=markers.get(sel);if(m&&m.dragging)m.dragging.disable();sel=null;render()}}
+function keepVisible(ll){const p=map.latLngToContainerPoint(ll),h=map.getSize().y;if(innerWidth<1000&&p.y>h*0.3)map.panBy([0,p.y-h*0.22])}
+let addMode=false,prePick=null,lastPid=null;
+function setAdd(on,pick){addMode=on;prePick=pick||null;document.body.classList.toggle('adding',on);
+  const p=pick&&byId.get(pick);$('hintTxt').textContent=p?'Tocca dove si trova: '+p.t:"Tocca la mappa dove si trova l'albero"}
+$('hand').onclick=()=>{closeSheet();setAdd(true)};
+$('hintDone').onclick=()=>{setAdd(false);closeSheet()};
+$('listBtn').onclick=()=>{setAdd(false);openList()};
+$('setBtn').onclick=()=>{setAdd(false);openSettings()};
+
+function startTmp(ll,acc){
+  if(tmp)map.removeLayer(tmp);
+  tmp=L.marker(ll,{icon:icon({},'tmp'),draggable:true,zIndexOffset:1000}).addTo(map);
+  tmp._acc=acc;tmp.on('dragend',()=>{tmp._moved=true});
+  openPicker();keepVisible(tmp.getLatLng());
+}
+$('here').onclick=()=>{
+  const b=bestFix();
+  if(!b){startGps();toast('In attesa del GPS…');return}
+  if(b.acc>15)banner('Segnale debole (±'+b.acc+' m): il punto è approssimativo, trascinalo sull\'albero se serve.');
+  map.setView([b.lat,b.lng],Math.max(map.getZoom(),19.5));
+  startTmp(L.latLng(b.lat,b.lng),b.acc);
+};
+map.on('click',e=>{
+  if(!addMode){if(sheet.classList.contains('open'))closeSheet();return}
+  if(prePick){const t={id:newId(),pid:prePick,lat:+e.latlng.lat.toFixed(7),lng:+e.latlng.lng.toFixed(7),src:'mano'};upsert(t);lastPid=prePick;
+    setAdd(false);toast('Aggiunto: '+byId.get(t.pid).t,()=>removeT(t.id));openList(lastTab);return}
+  startTmp(e.latlng,null);
+});
+
+/* ---------- picker ---------- */
+let pf={q:'',c:0,hide:false};
+function nextPlant(){const placed=placedMap();const start=lastPid?P.items.findIndex(p=>p.i===lastPid):-1;
+  for(let k=1;k<=P.items.length;k++){const p=P.items[(start+k+P.items.length)%P.items.length];if((placed.get(p.i)||0)<(p.n||1))return p}return null}
+function rowHTML(p,placed,act){const n=placed.get(p.i)||0,tot=p.n||1;
+  return `<button type="button" class="row ${n>=tot?'done':''}" data-${act}="${esc(p.i)}"><span class="dot" style="--c:${col(p.c)}"></span><span class="t">${esc(p.t)}<small>${esc(p.s)}</small></span><span class="acc">${esc(short(p.a))}</span><span class="cnt ${n>=tot?'full':''}">${n}/${tot}</span></button>`}
+function chipsHTML(cur){return `<div class="chips"><button type="button" class="chip" data-cat="0" aria-pressed="${!cur}">Tutte</button>${P.cats.map(c=>`<button type="button" class="chip" data-cat="${c.n}" aria-pressed="${cur===c.n}">${esc(c.name)}</button>`).join('')}</div>`}
+function openPicker(changeId){
+  const nx=changeId?null:nextPlant();
+  const customs=[...new Set(live().filter(t=>!t.pid&&t.name).map(t=>t.name))].sort((a,b)=>a.localeCompare(b)).slice(0,30);
+  const gps=!changeId&&tmp&&tmp._acc!=null?`<div class="gps ${tmp._acc>8?'bad':''}">GPS ±${tmp._acc} m · trascina il punto bianco se non è sull'albero</div>`:'';
+  openSheet(`<div class="sh-h"><h2>${changeId?'Cambia pianta':'Quale pianta?'}</h2><button type="button" class="x" data-close aria-label="Chiudi">✕</button></div>
+  <div class="sh-b">${gps}
+   ${nx?`<button type="button" class="next" data-pick="${esc(nx.i)}"><span class="dot" style="--c:${col(nx.c)}"></span><span class="t"><em>Prossima in elenco · ${esc(short(nx.a))}</em>${esc(nx.t)}</span></button>`:''}
+   <div class="free" style="margin:0 0 8px"><input id="pfree" placeholder="Pianta nuova, non in elenco…" autocomplete="off"><button type="button" class="btn pri" id="pfreeBtn">Aggiungi</button></div>
+   ${customs.length?`<div class="chips">${customs.map(n=>`<button type="button" class="chip" data-free="${esc(n)}">＋ ${esc(n)}</button>`).join('')}</div>`:''}
+   <input id="pq" type="search" placeholder="…oppure cerca nel catalogo (nome, specie, codice)" autocomplete="off" value="${esc(pf.q)}">
+   <div id="pchips">${chipsHTML(pf.c)}</div>
+   <label class="tg"><input type="checkbox" id="phide" ${pf.hide?'checked':''}> Nascondi quelle già mappate</label>
+   <div id="plist"></div></div>`);
+  const draw=()=>{const placed=placedMap();let L2=P.items.filter(p=>(!pf.c||p.c===pf.c)&&norm(pf.q).trim().split(' ').filter(Boolean).every(w=>p.q.includes(w)));
+    if(pf.hide)L2=L2.filter(p=>(placed.get(p.i)||0)<(p.n||1));
+    const q=pf.q.trim();const addQ=q?`<button type="button" class="row" data-free="${esc(q.slice(0,80))}"><span class="dot" style="--c:#fff"></span><span class="t">＋ Aggiungi «${esc(q.slice(0,80))}» come pianta nuova</span></button>`:'';
+    $('plist').innerHTML=addQ+(L2.length?L2.slice(0,150).map(p=>rowHTML(p,placed,'pick')).join(''):'<p class="muted">Nessuna pianta del catalogo corrisponde.</p>')};
+  draw();
+  $('pq').oninput=e=>{pf.q=e.target.value;draw()};
+  $('phide').onchange=e=>{pf.hide=e.target.checked;draw()};
+  $('pchips').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;pf.c=+b.dataset.cat;$('pchips').innerHTML=chipsHTML(pf.c);draw()};
+  sheet.onclick=e=>{if(e.target.closest('[data-close]'))return closeSheet();
+    const f=e.target.closest('[data-free]');if(f)return choose(null,f.dataset.free,changeId);
+    const b=e.target.closest('[data-pick]');if(b)choose(b.dataset.pick,null,changeId)};
+  $('pfreeBtn').onclick=()=>{const v=$('pfree').value.trim();if(v)choose(null,v.slice(0,80),changeId)};
+  $('pfree').onkeydown=e=>{if(e.key==='Enter')$('pfreeBtn').click()};
+}
+function choose(pid,name,changeId){
+  if(changeId){const o=store.trees[changeId];if(!o||o.del)return closeSheet();const prev={...o};const t={...o};delete t.pid;delete t.name;
+    if(pid)t.pid=pid;else t.name=name;upsert(t);openTree(changeId);toast('Pianta cambiata',()=>{upsert(prev);openTree(prev.id)});return}
+  if(!tmp)return closeSheet();
+  const ll=tmp.getLatLng();const t={id:newId(),lat:+ll.lat.toFixed(7),lng:+ll.lng.toFixed(7)};
+  if(tmp._acc!=null){t.acc=tmp._acc;t.src=tmp._moved?'gps+mano':'gps'}else t.src='mano';
+  if(pid)t.pid=pid;else t.name=name;
+  map.removeLayer(tmp);tmp=null;upsert(t);if(pid)lastPid=pid;
+  toast('Aggiunto: '+info(t).name,()=>removeT(t.id));closeSheet();
+}
+
+/* ---------- tree card ---------- */
+function openTree(id){
+  const t=store.trees[id];if(!t||t.del)return;
+  if(tmp){map.removeLayer(tmp);tmp=null}
+  if(sel&&markers.get(sel))markers.get(sel).dragging.disable();sel=id;render();
+  const i=info(t);
+  const src=t.src==='gps'?`GPS ±${t.acc} m`:t.src==='gps+mano'?`GPS ±${t.acc} m, corretto a mano`:'posizionato a mano';
+  openSheet(`<div class="sh-h"><span class="dot" style="--c:${col(i.c)};width:18px;height:18px"></span><h2>${esc(i.name)}</h2><button type="button" class="x" data-close aria-label="Chiudi">✕</button></div>
+  <div class="sh-b">
+   ${i.p?`<div class="acc">${esc(i.acc)} · ${esc(catName.get(i.c))}</div><p style="margin:6px 0 0;font-style:italic">${esc(i.p.s)}</p>`:'<p class="muted">Pianta fuori elenco</p>'}
+   <label class="lbl2" for="tnote">Nota (stato, portinnesto, sesto…)</label>
+   <textarea id="tnote" rows="3" maxlength="500">${esc(t.nota||'')}</textarea>
+   <div class="acts"><button type="button" class="btn" id="tmove">Sposta</button><button type="button" class="btn" id="tchg">Cambia pianta</button><button type="button" class="btn danger" id="tdel">Elimina</button></div>
+   <p class="muted" style="margin-top:14px">${esc(src)} · ${t.lat.toFixed(6)}, ${t.lng.toFixed(6)}</p></div>`);
+  sheet.onclick=e=>{if(e.target.closest('[data-close]'))closeSheet()};
+  const saveNote=()=>{const o=store.trees[id];if(!o||o.del)return;const v=$('tnote').value.trim();if((o.nota||'')===v)return;const n={...o};if(v)n.nota=v;else delete n.nota;upsert(n);toast('Nota salvata')};
+  $('tnote').onchange=saveNote;$('tnote').onblur=saveNote;
+  $('tmove').onclick=()=>{const m=markers.get(id);if(!m)return;m.dragging.enable();sheet.classList.remove('open');document.body.classList.remove('sheet');toast('Trascina il punto nella nuova posizione')};
+  $('tchg').onclick=()=>openPicker(id);
+  let armed=false;$('tdel').onclick=()=>{if(!armed){armed=true;$('tdel').classList.add('arm');$('tdel').textContent='Conferma eliminazione';return}
+    const prev={...store.trees[id]};closeSheet();removeT(id);toast('Eliminato: '+info(prev).name,()=>upsert(prev))};
+  keepVisible(L.latLng(t.lat,t.lng));
+}
+
+/* ---------- list ---------- */
+let lastTab='todo',lq='';
+function csv(){const rows=[['codice','nome','specie','categoria','lat','lng','precisione_m','origine','nota']];
+  for(const t of live()){const i=info(t);rows.push([i.acc,i.name,i.p?i.p.s:'',i.c?catName.get(i.c):'',t.lat,t.lng,t.acc??'',t.src||'',t.nota||''])}
+  return rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n')}
+function openList(tab){lastTab=tab||lastTab;
+  openSheet(`<div class="sh-h"><h2>Elenco</h2><button type="button" class="x" data-close aria-label="Chiudi">✕</button></div>
+  <div class="sh-b"><div class="tabs"><button type="button" class="chip" data-tab="todo" aria-pressed="${lastTab==='todo'}">Da mappare</button><button type="button" class="chip" data-tab="done" aria-pressed="${lastTab==='done'}">Mappati</button></div>
+   <input id="lq" type="search" placeholder="Cerca…" value="${esc(lq)}" autocomplete="off"><div id="llist"></div></div>`);
+  const draw=()=>{const placed=placedMap();const qs=norm(lq).trim().split(' ').filter(Boolean);let h='';
+    if(lastTab==='todo'){const todo=P.items.filter(p=>(placed.get(p.i)||0)<(p.n||1)&&qs.every(w=>p.q.includes(w)));
+      if(!todo.length)h='<p class="muted">Tutto mappato.</p>';let cur=-1;
+      for(const p of todo){if(p.c!==cur){cur=p.c;h+=`<div class="grp"><span class="dot" style="--c:${col(cur)}"></span>${esc(catName.get(cur))}</div>`}h+=rowHTML(p,placed,'place')}
+      if(todo.length)h='<p class="muted">Tocca una pianta, poi tocca la mappa dove si trova. Dal campo è più comodo «Segna qui».</p>'+h}
+    else{const arr=live().map(t=>({t,...info(t)})).filter(o=>qs.every(w=>norm(o.name+' '+o.acc+' '+(o.t.nota||'')).includes(w))).sort((a,b)=>(a.acc||'zz'+a.name).localeCompare(b.acc||'zz'+b.name));
+      h=arr.length?arr.map(o=>`<button type="button" class="row" data-go="${esc(o.t.id)}"><span class="dot" style="--c:${col(o.c)}"></span><span class="t">${esc(o.name)}<small>${esc(o.t.nota||(o.p?o.p.s:'fuori elenco'))}</small></span><span class="acc">${esc(short(o.acc))}</span></button>`).join(''):'<p class="muted">Nessun albero ancora sulla mappa.</p>'}
+    $('llist').innerHTML=h};
+  draw();$('lq').oninput=e=>{lq=e.target.value;draw()};
+  sheet.onclick=e=>{if(e.target.closest('[data-close]'))return closeSheet();
+    const tb=e.target.closest('[data-tab]');if(tb){lastTab=tb.dataset.tab;sheet.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b===tb));draw();return}
+    const pl=e.target.closest('[data-place]');if(pl){closeSheet();setAdd(true,pl.dataset.place);return}
+    const go=e.target.closest('[data-go]');if(go){const t=store.trees[go.dataset.go];if(t){map.setView([t.lat,t.lng],Math.max(map.getZoom(),19.5));openTree(t.id)}}};
+}
+
+/* ---------- settings ---------- */
+function openSettings(){
+  const has=!!token();
+  openSheet(`<div class="sh-h"><h2>Salvataggio</h2><button type="button" class="x" data-close aria-label="Chiudi">✕</button></div>
+  <div class="sh-b">
+   <p class="muted" style="margin-top:0">I punti restano sempre su questo telefono. Con il token vengono salvati anche nel sito, nel file <code>${FILE}</code>, con lo storico di ogni modifica.</p>
+   <p><b>${has?'Token impostato ✓':'Nessun token impostato'}</b></p>
+   <label class="lbl2" for="tk">Token GitHub</label>
+   <input id="tk" type="password" autocomplete="off" placeholder="github_pat_…">
+   <div class="acts"><button type="button" class="btn pri" id="tkSave">Salva e prova</button>${has?'<button type="button" class="btn danger" id="tkDel">Rimuovi token</button>':''}</div>
+   <p class="muted" id="tkMsg"></p>
+   <details><summary class="muted">Come creare il token</summary><ol class="steps">
+    <li>GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token.</li>
+    <li>Repository access: <b>Only select repositories</b> → <code>${REPO}</code>.</li>
+    <li>Permissions → Repository → <b>Contents: Read and write</b>. Nient'altro.</li>
+    <li>Scadenza a piacere (es. 1 anno), genera e incollalo qui.</li></ol></details>
+   <div class="acts"><button type="button" class="btn" id="syncNow">Sincronizza ora</button><button type="button" class="btn" id="csvCopy">Copia CSV</button><button type="button" class="btn" id="csvDl">Scarica CSV</button></div>
+   <p class="muted" id="exMsg"></p></div>`);
+  sheet.onclick=e=>{if(e.target.closest('[data-close]'))closeSheet()};
+  $('tkSave').onclick=async()=>{const v=$('tk').value.trim();if(!v)return;$('tkMsg').textContent='Verifica…';
+    try{const r=await fetch(`https://api.github.com/repos/${OWNER}/${REPO}`,{headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+v}});
+      const j=await r.json();if(!r.ok)throw new Error();if(j.permissions&&!j.permissions.push){$('tkMsg').textContent='Il token legge ma non può scrivere: serve Contents in lettura e scrittura.';return}
+      try{localStorage.setItem(TK,v)}catch(e){}lastErr='';$('tkMsg').textContent='Token valido ✓';sync();setTimeout(openSettings,900)}
+    catch(e){$('tkMsg').textContent='Token non valido.'}};
+  if(has)$('tkDel').onclick=()=>{try{localStorage.removeItem(TK)}catch(e){}status();openSettings()};
+  $('syncNow').onclick=()=>{lastErr='';sync()};
+  $('csvCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('exMsg').textContent=live().length+' righe copiate'}catch(e){$('exMsg').textContent='Copia non riuscita'}};
+  $('csvDl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='alberi-brolo-'+new Date().toISOString().slice(0,10)+'.csv';a.click()};
+}
+
+/* ---------- refresh plant list from the site ---------- */
+fetch('./index.html',{cache:'no-store'}).then(r=>r.ok?r.text():null).then(s=>{
+  if(!s)return;const m=s.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/);if(!m)return;
+  const d=JSON.parse(m[1]);if(!d.items||!d.items.length)return;
+  P={items:d.items.map(i=>({i:i.id,a:i.acc,c:i.cat,t:i.title,s:i.sci,n:i.n})),cats:d.cats.map(c=>({n:c.n,name:c.name})),updated:d.updated};
+  indexPlants();render();
+}).catch(()=>{});
+
+render();status();sync();
+if(!token())setTimeout(()=>banner('Imposta il token (⚙︎) per salvare anche sul sito. Intanto i punti restano su questo telefono.'),1500);
+}
+</script>
+</body>
+</html>
