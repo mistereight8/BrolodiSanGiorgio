@@ -90,6 +90,14 @@ body.adding #dock,body.sheet #dock{display:none}
 #toast button{min-height:38px;padding:0 14px;border-radius:19px;border:0;background:var(--accent);color:#fff;font-weight:600;flex:none}
 @media(max-width:600px){header h1{font-size:18px}header .lab{display:none}header .prog b{font-size:16px}.hbtn{padding:0 10px}}
 #banner{right:64px}
+#calib{position:absolute;inset:0;z-index:850;pointer-events:none;display:none}
+body.calib #calib{display:block}
+.cx{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px}
+.cx::before,.cx::after{content:"";position:absolute;background:#ff2d2d;box-shadow:0 0 0 1px #fff}
+.cx::before{left:21px;top:0;width:2px;height:44px}.cx::after{top:21px;left:0;height:2px;width:44px}
+.cx span{position:absolute;left:26px;top:26px;font:600 11px/1.2 var(--mono);color:#fff;background:#000c;padding:3px 5px;border-radius:4px;white-space:nowrap}
+.cx.r span{left:auto;right:26px;top:-30px}
+body.calib #dock,body.calib #banner{display:none}
 ol.steps{padding-left:20px;margin:6px 0}ol.steps li{margin:4px 0;font-size:14px}
 code{font:13px var(--mono);overflow-wrap:anywhere}
 </style>
@@ -104,6 +112,7 @@ code{font:13px var(--mono);overflow-wrap:anywhere}
 <main>
   <div id="map"></div>
   <div id="banner"></div>
+  <div id="calib"></div>
   <div id="hint"><span id="hintTxt">Tocca la mappa dove si trova l'albero</span><button type="button" id="hintDone">Fine</button></div>
   <div id="dock">
     <button id="me" type="button" aria-label="Centra sulla mia posizione">◎</button>
@@ -219,7 +228,7 @@ function startGps(){
   watching=true;
   navigator.geolocation.watchPosition(p=>{
     const f={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),t:Date.now()};
-    fixes.push(f);fixes=fixes.slice(-20);
+    fixes.push(f);fixes=fixes.slice(-20);if(averaging&&f.acc<60)averaging.samples.push(f);
     const ll=[f.lat,f.lng];
     if(!meM){meM=L.marker(ll,{icon:L.divIcon({className:'',iconSize:[0,0],html:'<div class="medot"></div>'}),interactive:false,zIndexOffset:-100}).addTo(map);
       meC=L.circle(ll,{radius:f.acc,color:'#1a73e8',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
@@ -272,18 +281,36 @@ $('hintDone').onclick=()=>{setAdd(false);closeSheet()};
 $('listBtn').onclick=()=>{setAdd(false);openList()};
 $('setBtn').onclick=()=>{setAdd(false);openSettings()};
 
-function startTmp(ll,acc){
+function startTmp(ll,acc,n){
   if(tmp)map.removeLayer(tmp);
   tmp=L.marker(ll,{icon:icon({},'tmp'),draggable:true,zIndexOffset:1000}).addTo(map);
-  tmp._acc=acc;tmp.on('dragend',()=>{tmp._moved=true});
+  tmp._acc=acc;tmp._n=n||0;tmp.on('dragend',()=>{tmp._moved=true});
   openPicker();keepVisible(tmp.getLatLng());
 }
+let averaging=null;
+function onFix(p){const f={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),t:Date.now()};
+  if(averaging&&f.acc<60)averaging.samples.push(f);}
+function finishAvg(){
+  const A=averaging;if(!A)return;averaging=null;clearInterval(A.poll);clearInterval(A.tick);
+  $('here').firstChild.textContent='Segna qui';
+  let sm=A.samples.length?A.samples:[bestFix()].filter(Boolean);
+  if(!sm.length){toast('Nessuna posizione GPS');return}
+  const best=Math.min(...sm.map(x=>x.acc));sm=sm.filter(x=>x.acc<=best*2);
+  let W=0,la=0,ln=0;for(const x of sm){const w=1/(x.acc*x.acc);W+=w;la+=x.lat*w;ln+=x.lng*w}
+  const acc=Math.round(sm.reduce((s,x)=>s+x.acc,0)/sm.length);
+  if(acc>15)banner('Segnale debole (±'+acc+' m): il punto è approssimativo, trascinalo sull\'albero se serve.');
+  const ll=L.latLng(la/W,ln/W);map.setView(ll,Math.max(map.getZoom(),19.5));
+  startTmp(ll,acc,sm.length);
+}
 $('here').onclick=()=>{
-  const b=bestFix();
-  if(!b){startGps();toast('In attesa del GPS…');return}
-  if(b.acc>15)banner('Segnale debole (±'+b.acc+' m): il punto è approssimativo, trascinalo sull\'albero se serve.');
-  map.setView([b.lat,b.lng],Math.max(map.getZoom(),19.5));
-  startTmp(L.latLng(b.lat,b.lng),b.acc);
+  if(averaging){finishAvg();return}
+  if(!bestFix()){startGps();toast('In attesa del GPS…');return}
+  averaging={samples:[],left:5};
+  const getOne=()=>navigator.geolocation.getCurrentPosition(onFix,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:4000});
+  getOne();averaging.poll=setInterval(getOne,1000);
+  $('here').firstChild.textContent='Resta fermo… 5';
+  averaging.tick=setInterval(()=>{const A=averaging;if(!A)return;A.left--;
+    if(A.left<=0)finishAvg();else $('here').firstChild.textContent='Resta fermo… '+A.left},1000);
 };
 map.on('click',e=>{
   if(!addMode){if(sheet.classList.contains('open'))closeSheet();return}
@@ -302,7 +329,7 @@ function chipsHTML(cur){return `<div class="chips"><button type="button" class="
 function openPicker(changeId){
   const nx=changeId?null:nextPlant();
   const customs=[...new Set(live().filter(t=>!t.pid&&t.name).map(t=>t.name))].sort((a,b)=>a.localeCompare(b)).slice(0,30);
-  const gps=!changeId&&tmp&&tmp._acc!=null?`<div class="gps ${tmp._acc>8?'bad':''}">GPS ±${tmp._acc} m · trascina il punto bianco se non è sull'albero</div>`:'';
+  const gps=!changeId&&tmp&&tmp._acc!=null?`<div class="gps ${tmp._acc>8?'bad':''}">GPS ±${tmp._acc} m${tmp._n>1?' (media di '+tmp._n+' letture)':''} · trascina il punto bianco se non è sull'albero</div>`:'';
   openSheet(`<div class="sh-h"><h2>${changeId?'Cambia pianta':'Quale pianta?'}</h2><button type="button" class="x" data-close aria-label="Chiudi">✕</button></div>
   <div class="sh-b">${gps}
    ${nx?`<button type="button" class="next" data-pick="${esc(nx.i)}"><span class="dot" style="--c:${col(nx.c)}"></span><span class="t"><em>Prossima in elenco · ${esc(short(nx.a))}</em>${esc(nx.t)}</span></button>`:''}
@@ -401,7 +428,7 @@ function openSettings(){
     <li>Repository access: <b>Only select repositories</b> → <code>${REPO}</code>.</li>
     <li>Permissions → Repository → <b>Contents: Read and write</b>. Nient'altro.</li>
     <li>Scadenza a piacere (es. 1 anno), genera e incollalo qui.</li></ol></details>
-   <div class="acts"><button type="button" class="btn" id="syncNow">Sincronizza ora</button><button type="button" class="btn" id="csvCopy">Copia CSV</button><button type="button" class="btn" id="csvDl">Scarica CSV</button></div>
+   <div class="acts"><button type="button" class="btn" id="syncNow">Sincronizza ora</button><button type="button" class="btn" id="calBtn">${calibOn?"Chiudi calibrazione":"Calibrazione mappa"}</button><button type="button" class="btn" id="csvCopy">Copia CSV</button><button type="button" class="btn" id="csvDl">Scarica CSV</button></div>
    <p class="muted" id="exMsg"></p></div>`);
   sheet.onclick=e=>{if(e.target.closest('[data-close]'))closeSheet()};
   $('tkSave').onclick=async()=>{const v=$('tk').value.trim();if(!v)return;$('tkMsg').textContent='Verifica…';
@@ -411,10 +438,20 @@ function openSettings(){
     catch(e){$('tkMsg').textContent='Token non valido.'}};
   if(has)$('tkDel').onclick=()=>{try{localStorage.removeItem(TK)}catch(e){}status();openSettings()};
   $('syncNow').onclick=()=>{lastErr='';sync()};
+  $('calBtn').onclick=()=>{setCalib(!calibOn);closeSheet()};
   $('csvCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('exMsg').textContent=live().length+' righe copiate'}catch(e){$('exMsg').textContent='Copia non riuscita'}};
   $('csvDl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='alberi-brolo-'+new Date().toISOString().slice(0,10)+'.csv';a.click()};
 }
 
+
+/* ---------- calibrazione ---------- */
+let calibOn=false;
+const CP=[[.2,.25],[.8,.25],[.2,.75],[.8,.75]];
+function drawCalib(){if(!calibOn)return;const sz=map.getSize();
+  $('calib').innerHTML=CP.map(([fx,fy],k)=>{const x=Math.round(sz.x*fx),y=Math.round(sz.y*fy);const ll=map.containerPointToLatLng([x,y]);
+    return `<div class="cx ${fx>.5?'r':''}" style="left:${x}px;top:${y}px"><span>${k+1}: ${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}</span></div>`}).join('')}
+map.on('move zoom resize',drawCalib);
+function setCalib(on){calibOn=on;document.body.classList.toggle('calib',on);if(on){map.setZoom(Math.max(map.getZoom(),19));drawCalib()}}
 /* ---------- refresh plant list from the site ---------- */
 fetch('./index.html',{cache:'no-store'}).then(r=>r.ok?r.text():null).then(s=>{
   if(!s)return;const m=s.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/);if(!m)return;
