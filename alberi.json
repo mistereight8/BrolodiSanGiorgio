@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07T11:36:38.953Z",
+ "updated": "2026-12-07T11:36:43.373Z",
  "trees": [
   {
    "id": "tmxd6dz4n7gta",
@@ -39,13 +39,8 @@
   },
   {
    "id": "tmxd6xl94o6ke",
-   "lat": 45.6598061,
-   "lng": 12.2214187,
-   "acc": 8,
-   "src": "gps",
-   "name": "Tian shan",
-   "ts": 1796643395721,
-   "nota": "K"
+   "del": true,
+   "ts": 1796643399731
   },
   {
    "id": "tmxd728iarr2z",
